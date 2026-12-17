@@ -30,12 +30,14 @@
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="src\Models\LaunchProfile.cs" />
     <Compile Include="src\Services\SystemMonitor.cs" />
     <Compile Include="src\Services\SdkLocator.cs" />
+    <Compile Include="src\Services\SdkSetupService.cs" />
     <Compile Include="src\Services\AvdManager.cs" />
     <Compile Include="src\Services\EmulatorController.cs" />
     <Compile Include="src\UI\MainForm.cs" />

@@ -16,16 +16,68 @@ namespace Roiddex
         [STAThread]
         private static int Main(string[] args)
         {
-            if (args != null && args.Length > 0 && string.Equals(args[0], "--self-test", StringComparison.OrdinalIgnoreCase))
+            if (args != null && args.Length > 0)
             {
-                string reportPath = args.Length > 1 ? args[1] : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "self-test-report.txt");
-                return RunSelfTest(reportPath);
+                if (string.Equals(args[0], "--self-test", StringComparison.OrdinalIgnoreCase))
+                {
+                    string reportPath = args.Length > 1 ? args[1] : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "self-test-report.txt");
+                    return RunSelfTest(reportPath);
+                }
+                if (string.Equals(args[0], "--stop", StringComparison.OrdinalIgnoreCase))
+                {
+                    SdkEnvironment sdk = SdkLocator.Discover();
+                    EmulatorController ctrl = new EmulatorController();
+                    StopOutcome stop = ctrl.StopFully(sdk);
+                    Console.WriteLine(stop.Message);
+                    return stop.CleanExit ? 0 : 1;
+                }
+                if (string.Equals(args[0], "--install-image", StringComparison.OrdinalIgnoreCase))
+                {
+                    bool lite = HasArg(args, "--lite");
+                    SdkEnvironment sdk = SdkLocator.Discover();
+                    SetupOutcome res = SdkSetupService.InstallSystemImage(sdk, lite, delegate(string l) { Console.WriteLine(l); });
+                    Console.WriteLine(res.Message);
+                    return res.Success ? 0 : 1;
+                }
+                if (string.Equals(args[0], "--start", StringComparison.OrdinalIgnoreCase))
+                {
+                    bool lite = HasArg(args, "--lite");
+                    return RunCliStart(lite);
+                }
             }
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm());
             return 0;
+        }
+
+        private static bool HasArg(string[] args, string flag)
+        {
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (string.Equals(args[i], flag, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
+        private static int RunCliStart(bool lite)
+        {
+            SdkEnvironment sdk = SdkLocator.Discover();
+            LaunchProfile profile = lite ? LaunchProfile.CreateLite() : LaunchProfile.CreateStandard(LaunchProfile.DefaultStandardRamMb);
+            SystemMonitor mon = new SystemMonitor();
+            MemoryCheckResult mem = mon.CheckPreLaunchMemory(profile.RamMb);
+            Console.WriteLine(mem.Summary);
+
+            SystemImageInfo img = SdkLocator.SelectBestImageForMode(sdk.SystemImages, lite);
+            AvdApplyResult cfg = AvdManager.EnsureAndConfigureAvd(sdk, profile, img, null);
+            Console.WriteLine(cfg.Message);
+            if (!cfg.Success) return 2;
+
+            EmulatorController ctrl = new EmulatorController();
+            LaunchOutcome outcome = ctrl.Launch(sdk, profile, cfg.AvdName);
+            Console.WriteLine(outcome.Message);
+            return outcome.Started ? 0 : 1;
         }
 
         private static int RunSelfTest(string reportPath)
@@ -133,14 +185,17 @@ namespace Roiddex
             }
             measureApp("After Feature: AVD Config & Standard/Lite Profiles");
 
-            // Feature 3: Emulator Command Builder & GPU Fallback Args
+            // Feature 3: Emulator Command Builder & GPU Fallback Args + Setup Package Selection
             string hostArgs = EmulatorController.BuildEmulatorArguments(std, "Roiddex_Standard", GpuMode.HardwareHost);
             string swArgs = EmulatorController.BuildEmulatorArguments(lite, "Roiddex_Lite", GpuMode.SoftwareFallback);
-            assertCheck("Emulator CLI Flags & GPU Fallback",
+            string stdPkg = SdkSetupService.GetRecommendedImagePackage(SdkLocator.Discover(), false);
+            string litePkg = SdkSetupService.GetRecommendedImagePackage(SdkLocator.Discover(), true);
+            assertCheck("Emulator CLI Flags, GPU Fallback & Image Setup Package",
                 hostArgs.Contains("-gpu host") && hostArgs.Contains("-no-boot-anim") && hostArgs.Contains("-no-audio") &&
                 hostArgs.Contains("-camera-back none") && !hostArgs.Contains("-no-snapshot-load") &&
-                swArgs.Contains("-gpu swiftshader_indirect") && swArgs.Contains("-memory 1536"),
-                "HostArgs=[" + hostArgs + "] | SwArgs=[" + swArgs + "]");
+                swArgs.Contains("-gpu swiftshader_indirect") && swArgs.Contains("-memory 1536") &&
+                stdPkg.Contains("google_apis_playstore") && litePkg.Contains(";default;x86_64"),
+                "HostArgs=[" + hostArgs + "] | StdPkg=" + stdPkg + " | LitePkg=" + litePkg);
             measureApp("After Feature: EmulatorController");
 
             // Feature 4: Live WinForms UI Instantiation & Reduced Effects Mode (< 200 MB budget)

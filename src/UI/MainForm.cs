@@ -111,6 +111,7 @@ namespace Roiddex.UI
         private Button _btnStart;
         private Button _btnStop;
         private Button _btnRefresh;
+        private Button _btnInstallImage;
         private TextBox _txtLog;
 
         private bool _reducedEffectsActive;
@@ -343,18 +344,22 @@ namespace Roiddex.UI
             cardLiteInfo.Controls.Add(_txtLiteInfo);
 
             // Action Buttons
-            _btnStart = CreateFlatButton("Start Android", 16, 424, 180, 36, AccentBlue);
+            _btnStart = CreateFlatButton("Start Android", 16, 424, 170, 36, AccentBlue);
             _btnStart.Click += delegate(object s, EventArgs e) { OnStartClicked(); };
             Controls.Add(_btnStart);
 
-            _btnStop = CreateFlatButton("Stop & Free RAM", 206, 424, 180, 36, AccentRed);
+            _btnStop = CreateFlatButton("Stop & Free RAM", 196, 424, 170, 36, AccentRed);
             _btnStop.Enabled = false;
             _btnStop.Click += delegate(object s, EventArgs e) { OnStopClicked(); };
             Controls.Add(_btnStop);
 
-            _btnRefresh = CreateFlatButton("Refresh SDK / RAM", 396, 424, 150, 36, BgCard);
+            _btnRefresh = CreateFlatButton("Refresh SDK / RAM", 376, 424, 150, 36, BgCard);
             _btnRefresh.Click += delegate(object s, EventArgs e) { RefreshSdkAndAvds(); RefreshTelemetry(); };
             Controls.Add(_btnRefresh);
+
+            _btnInstallImage = CreateFlatButton("Install System Image", 536, 424, 228, 36, BgCard);
+            _btnInstallImage.Click += delegate(object s, EventArgs e) { OnInstallImageClicked(); };
+            Controls.Add(_btnInstallImage);
 
             // Diagnostics Log
             _txtLog = new TextBox();
@@ -565,7 +570,7 @@ namespace Roiddex.UI
 
         private void SetButtonHoverFeedback(bool enabled)
         {
-            Button[] buttons = new Button[] { _btnStart, _btnStop, _btnRefresh };
+            Button[] buttons = new Button[] { _btnStart, _btnStop, _btnRefresh, _btnInstallImage };
             for (int i = 0; i < buttons.Length; i++)
             {
                 Button b = buttons[i];
@@ -644,7 +649,17 @@ namespace Roiddex.UI
             AppendLog(cfgRes.Message);
             if (!cfgRes.Success)
             {
-                MessageBox.Show(this, cfgRes.Message, "System Image Required", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                string pkg = SdkSetupService.GetRecommendedImagePackage(_sdk, profile.Mode == DeviceMode.Lite);
+                DialogResult dlAns = MessageBox.Show(
+                    this,
+                    cfgRes.Message + "\r\n\r\nWould you like Roiddex to download and install '" + pkg + "' automatically now?",
+                    "System Image Required",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question);
+                if (dlAns == DialogResult.Yes)
+                {
+                    StartSystemImageInstall(profile.Mode == DeviceMode.Lite);
+                }
                 return;
             }
 
@@ -665,6 +680,69 @@ namespace Roiddex.UI
                         MessageBox.Show(this, outcome.Message, "Launch Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     }
                     RefreshTelemetry();
+                });
+            });
+        }
+
+        private void OnInstallImageClicked()
+        {
+            if (_isBusy) return;
+            RefreshSdkAndAvds();
+            if (_sdk == null || string.IsNullOrEmpty(_sdk.SdkRoot))
+            {
+                MessageBox.Show(this, "Android SDK directory was not found.", "SDK Missing", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            bool lite = _rbLite.Checked;
+            string pkg = SdkSetupService.GetRecommendedImagePackage(_sdk, lite);
+            DialogResult ans = MessageBox.Show(
+                this,
+                "Download and install Android system image:\r\n" + pkg + "\r\n\r\nTarget SDK: " + _sdk.SdkRoot + "\r\n(Requires internet connection; ~1-1.5 GB download.)",
+                "Install Android System Image",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+            if (ans == DialogResult.Yes)
+            {
+                StartSystemImageInstall(lite);
+            }
+        }
+
+        private void StartSystemImageInstall(bool liteMode)
+        {
+            if (_isBusy) return;
+            _isBusy = true;
+            _btnStart.Enabled = false;
+            _btnStop.Enabled = false;
+            _btnInstallImage.Enabled = false;
+
+            AppendLog("Starting automatic system image setup...");
+            SdkEnvironment sdkSnapshot = _sdk;
+            ThreadPool.QueueUserWorkItem(delegate(object state)
+            {
+                SetupOutcome res = SdkSetupService.InstallSystemImage(sdkSnapshot, liteMode, delegate(string line)
+                {
+                    if (IsHandleCreated && !IsDisposed)
+                    {
+                        BeginInvoke((Action)delegate { AppendLog(line); });
+                    }
+                });
+
+                BeginInvoke((Action)delegate
+                {
+                    _isBusy = false;
+                    _btnInstallImage.Enabled = true;
+                    AppendLog(res.Message);
+                    RefreshSdkAndAvds();
+                    RefreshTelemetry();
+                    if (res.Success)
+                    {
+                        MessageBox.Show(this, res.Message + "\r\nYou can now click 'Start Android'.", "System Image Ready", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    else
+                    {
+                        MessageBox.Show(this, res.Message, "Setup Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
                 });
             });
         }

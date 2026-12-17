@@ -69,18 +69,26 @@ namespace Roiddex.Services
             {
                 Environment.GetEnvironmentVariable("ANDROID_SDK_ROOT"),
                 Environment.GetEnvironmentVariable("ANDROID_HOME"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk")
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk"),
+                @"C:\Android\Sdk",
+                @"D:\Android\Sdk",
+                @"E:\Android\Sdk"
             };
 
+            string firstValid = null;
             for (int i = 0; i < candidates.Length; i++)
             {
                 string dir = candidates[i];
                 if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
                 {
-                    return dir;
+                    if (firstValid == null) firstValid = dir;
+                    if (Directory.Exists(Path.Combine(dir, "system-images")))
+                    {
+                        return dir;
+                    }
                 }
             }
-            return null;
+            return firstValid;
         }
 
         public static string FindAvdHome()
