@@ -1,0 +1,5 @@
+C:\Users\h0p000\roiddex\bin\Release\Roiddex.exe
+C:\Users\h0p000\roiddex\bin\Release\Roiddex.pdb
+C:\Users\h0p000\roiddex\obj\x64\Release\Roiddex.csprojResolveAssemblyReference.cache
+C:\Users\h0p000\roiddex\obj\x64\Release\Roiddex.exe
+C:\Users\h0p000\roiddex\obj\x64\Release\Roiddex.pdb

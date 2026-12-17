@@ -1,0 +1,14 @@
+[MEASURE] Baseline Startup -> WorkingSet=15.13 MB, Private=15.38 MB, ManagedHeap=0.22 MB, TotalCpuMs=78.1 ms
+[PASS] Live RAM & CPU Monitor: Total=3998 MB, Free=457 MB, Load=88%, SysCPU=2.5%
+[PASS] Pre-launch RAM Check Levels: 4200->Ok, 2600->Warning, 2100->Critical
+[MEASURE] After Feature: SystemMonitor + Pre-Launch RAM Check -> WorkingSet=16.00 MB, Private=15.40 MB, ManagedHeap=0.26 MB, TotalCpuMs=78.1 ms
+[PASS] Profile RAM & Resolution Rules: Std=2048MB 720x1280, ClampedMax=3072MB, Lite=1536MB 540x960
+[PASS] AVD Config Overrides (Hardware/QuickBoot/Play): Verified hardware stripping, GPU host, Quick Boot, optional audio, and Lite PlayStore=no
+[PASS] AVD Disk Write & INI Roundtrip: Configured AVD 'Roiddex_Lite' (1536 MB RAM, 2 cores, 540x960, GPU=host, QuickBoot=ON).
+[MEASURE] After Feature: AVD Config & Standard/Lite Profiles -> WorkingSet=16.98 MB, Private=15.61 MB, ManagedHeap=0.35 MB, TotalCpuMs=93.8 ms
+[PASS] Emulator CLI Flags & GPU Fallback: HostArgs=[-avd "Roiddex_Standard" -memory 2048 -cores 2 -gpu host -no-boot-anim -no-audio -camera-back none -camera-front none -no-metrics] | SwArgs=[-avd "Roiddex_Lite" -memory 1536 -cores 2 -gpu swiftshader_indirect -no-boot-anim -no-audio -camera-back none -camera-front none -no-metrics]
+[MEASURE] After Feature: EmulatorController -> WorkingSet=17.01 MB, Private=15.61 MB, ManagedHeap=0.37 MB, TotalCpuMs=93.8 ms
+[MEASURE] After Feature: Full WinForms UI Active (Normal Effects) -> WorkingSet=37.56 MB, Private=24.16 MB, ManagedHeap=1.10 MB, TotalCpuMs=375.0 ms
+[MEASURE] After Feature: Full WinForms UI (Reduced Effects + WorkingSet Trim) -> WorkingSet=4.74 MB, Private=24.17 MB, ManagedHeap=0.54 MB, TotalCpuMs=421.9 ms
+[PASS] App Memory Budget (< 200 MB): Measured UI WorkingSet=5.13 MB (limit 200.00 MB)
+Total Failures: 0
