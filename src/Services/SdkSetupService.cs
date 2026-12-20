@@ -190,11 +190,8 @@ namespace Roiddex.Services
             string pkg = GetRecommendedImagePackage(sdk, liteMode);
             outcome.PackageName = pkg;
 
-            if (log != null) log("Accepting Android SDK licenses...");
-            RunSdkManager(sdkManagerBat, sdk.SdkRoot, javaHome, "--sdk_root=\"" + sdk.SdkRoot + "\" --licenses", true, log);
-
-            if (log != null) log("Installing system image package: " + pkg + " (this may take a few minutes)...");
-            int exitCode = RunSdkManager(sdkManagerBat, sdk.SdkRoot, javaHome, "--sdk_root=\"" + sdk.SdkRoot + "\" \"" + pkg + "\"", true, log);
+            if (log != null) log("Opening interactive SDK installer window for: " + pkg + " (answer 'y' if prompted for Terms/License)...");
+            int exitCode = RunSdkManagerInteractive(sdkManagerBat, sdk.SdkRoot, javaHome, "--sdk_root=\"" + sdk.SdkRoot + "\" \"" + pkg + "\"");
 
             if (exitCode == 0)
             {
@@ -204,47 +201,25 @@ namespace Roiddex.Services
             else
             {
                 outcome.Success = false;
-                outcome.Message = "sdkmanager exited with code " + exitCode + " while installing " + pkg + ".";
+                outcome.Message = "SDK installer exited with code " + exitCode + " while installing " + pkg + ".";
             }
             return outcome;
         }
 
-        private static int RunSdkManager(string sdkManagerBat, string sdkRoot, string javaHome, string args, bool autoYes, Action<string> log)
+        private static int RunSdkManagerInteractive(string sdkManagerBat, string sdkRoot, string javaHome, string args)
         {
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = "cmd.exe";
             psi.Arguments = "/c \"\"" + sdkManagerBat + "\" " + args + "\"";
             psi.WorkingDirectory = sdkRoot;
             psi.UseShellExecute = false;
-            psi.CreateNoWindow = true;
-            psi.RedirectStandardInput = autoYes;
-            psi.RedirectStandardOutput = true;
-            psi.RedirectStandardError = true;
+            psi.CreateNoWindow = false;
             psi.EnvironmentVariables["JAVA_HOME"] = javaHome;
             psi.EnvironmentVariables["ANDROID_SDK_ROOT"] = sdkRoot;
 
-            using (Process p = new Process())
+            using (Process p = Process.Start(psi))
             {
-                p.StartInfo = psi;
-                p.OutputDataReceived += delegate(object s, DataReceivedEventArgs e)
-                {
-                    if (!string.IsNullOrEmpty(e.Data) && log != null) log("[sdk] " + e.Data);
-                };
-                p.ErrorDataReceived += delegate(object s, DataReceivedEventArgs e)
-                {
-                    if (!string.IsNullOrEmpty(e.Data) && log != null) log("[sdk:err] " + e.Data);
-                };
-                p.Start();
-                p.BeginOutputReadLine();
-                p.BeginErrorReadLine();
-                if (autoYes)
-                {
-                    for (int i = 0; i < 30; i++)
-                    {
-                        try { p.StandardInput.WriteLine("y"); } catch { break; }
-                    }
-                    try { p.StandardInput.Close(); } catch { }
-                }
+                if (p == null) return -1;
                 p.WaitForExit();
                 return p.ExitCode;
             }
